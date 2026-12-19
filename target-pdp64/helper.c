@@ -62,42 +62,25 @@ void pdp64_cpu_do_interrupt(CPUState *cs)
     cs->exception_index = -1;
 }
 
-/* The priority level of the device line of a vector. */
+/* The priority level of an interrupt is its vector number divided by 32. */
 int pdp64_irq_level(int vector)
 {
-    switch (vector) {
-    case VECTOR_TIMER:
-        return IRQ_LEVEL_TIMER;
-    case VECTOR_CONSOLE_IN:
-    case VECTOR_CONSOLE_OUT:
-        return IRQ_LEVEL_CONSOLE;
-    case VECTOR_PCIE_INTA:
-    case VECTOR_PCIE_INTB:
-    case VECTOR_PCIE_INTC:
-    case VECTOR_PCIE_INTD:
-        return IRQ_LEVEL_PCIE;
-    case VECTOR_IOMMU:
-        return IRQ_LEVEL_IOMMU;
-    default:
-        return 1;
-    }
+    return vector / 32;
 }
 
 /* The asserted line with the highest level; at equal levels the lowest vector. */
 bool pdp64_irq_best(const CPUPDP64State *env, int *level, int *vector)
 {
-    bool found = false;
-    int n;
+    int l;
 
-    for (n = 0; n < 32; n++) {
-        if (env->irq_lines >> n & 1) {
-            int l = pdp64_irq_level(VECTOR_IRQ_BASE + n);
-            if (!found || l > *level) {
-                *level = l;
-                *vector = VECTOR_IRQ_BASE + n;
-                found = true;
-            }
+    for (l = 7; l >= 1; l--) {
+        uint32_t group = env->irq_lines[l / 2] >> (32 * (l % 2));
+
+        if (group) {
+            *level = l;
+            *vector = 32 * l + ctz32(group);
+            return true;
         }
     }
-    return found;
+    return false;
 }

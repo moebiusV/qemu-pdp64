@@ -38,7 +38,7 @@ typedef struct CPUArchState {
     uint64_t fault_addr;
     int ex_vector;              /* the abort being delivered */
     uint64_t ex_eva;
-    uint32_t irq_lines;         /* bit n: the device line of vector 32 + n is asserted */
+    uint64_t irq_lines[4];      /* bit v: the device line of vector v is asserted (interrupts are vectors 32 to 255) */
     /* the architectural cache of translations of a guest (errata 195, 196; design 1.7, decision 23), keyed by (guest tag, address-space number, mode index, page) and flushed only
        as the architecture says (rules G-a to G-d), beside QEMU's own TLB (which has no tags and is flushed more): a missing invalidate is observable.  Cleared at reset. */
     struct PDP64ACache {
@@ -150,6 +150,11 @@ bool pdp64_take_virtual(CPUPDP64State *env);
 /* interrupt lines: the best asserted line, by level then lowest vector */
 bool pdp64_irq_best(const CPUPDP64State *env, int *level, int *vector);
 int pdp64_irq_level(int vector);
+
+static inline bool pdp64_irq_any(const CPUPDP64State *env)
+{
+    return env->irq_lines[0] | env->irq_lines[1] | env->irq_lines[2] | env->irq_lines[3];
+}
 /* mmu.c: the page-table walk (kernel mode machine, translation on) */
 bool pdp64_mmu_translate(CPUPDP64State *env, vaddr addr, MMUAccessType type,
                          int mmu_idx, hwaddr *pa, int *prot, vaddr *size,

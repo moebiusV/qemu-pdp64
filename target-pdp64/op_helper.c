@@ -340,11 +340,11 @@ void helper_exec(CPUPDP64State *env)
     init_core();
     make_env(&e, &h);
     pdp64_step(&env->c, &e);
-    if (pdp64_priority(&env->c) < pri && env->irq_lines) {
+    if (pdp64_priority(&env->c) < pri && pdp64_irq_any(env)) {
         /* the priority fell (spl, mtps, rti, popx...) with a request asserted: leave the chain of translation blocks so that cpu_exec_interrupt looks at it */
         cpu_exit(cs);
     }
-    if (!guest && env->c.hve && !env->c.h && env->irq_lines) {
+    if (!guest && env->c.hve && !env->c.h && pdp64_irq_any(env)) {
         cpu_exit(cs);           /* GENTER: a physical request that was asserted exits the guest at once */
     }
     if (pdp64_virq_deliverable(&env->c)) {

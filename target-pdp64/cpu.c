@@ -88,19 +88,20 @@ static bool pdp64_cpu_exec_interrupt(CPUState *cs, int interrupt_request)
     return false;
 }
 
-/* a device line of the vector 32 + n goes up or down */
+/* a device line of the vector VECTOR_IRQ_BASE + n goes up or down */
 static void pdp64_cpu_set_irq(void *opaque, int n, int level)
 {
     PDP64CPU *cpu = opaque;
     CPUState *cs = CPU(cpu);
     CPUPDP64State *env = &cpu->env;
+    int v = VECTOR_IRQ_BASE + n;
 
     if (level) {
-        env->irq_lines |= 1u << n;
+        env->irq_lines[v / 64] |= 1ull << (v % 64);
     } else {
-        env->irq_lines &= ~(1u << n);
+        env->irq_lines[v / 64] &= ~(1ull << (v % 64));
     }
-    if (env->irq_lines || pdp64_virq_pending(&env->c)) {
+    if (pdp64_irq_any(env) || pdp64_virq_pending(&env->c)) {
         cpu_interrupt(cs, CPU_INTERRUPT_HARD);
     } else {
         cpu_reset_interrupt(cs, CPU_INTERRUPT_HARD);
@@ -109,7 +110,7 @@ static void pdp64_cpu_set_irq(void *opaque, int n, int level)
 
 static void pdp64_cpu_instance_init(Object *obj)
 {
-    qdev_init_gpio_in(DEVICE(obj), pdp64_cpu_set_irq, 32);
+    qdev_init_gpio_in(DEVICE(obj), pdp64_cpu_set_irq, 256 - VECTOR_IRQ_BASE);
 }
 
 static int pdp64_cpu_mmu_index(CPUState *cs, bool ifetch)
